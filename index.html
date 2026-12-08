@@ -1271,22 +1271,22 @@ function adGame(){
 function adNote(ok){
   const g=adGame();if(!g)return;
   AD.w.push(ok?1:0);if(AD.w.length>10)AD.w.shift();
-  if(AD.w.length<10||AD.w.reduce((a,b)=>a+b,0)<9)return;
+  if(AD.w.length<10||AD.w.reduce((a,b)=>a+b,0)<8)return;
   AD.w=[];
   const cur=lvGroup(g==='d'?D.level:(B.lv||3));
   AD.boost++;
-  if(AD.boost>=3&&cur<5){        // 3번 연속 잘하면 한 단계 위 난이도로!
+  if(AD.boost>=3&&cur<5){        // 8/10 이상을 3번 달성하면 한 단계 위 난이도로!
     const nx=cur===1?3:5;AD.boost=0;
     if(g==='d'){D.level=nx;D.start=nx;D.st[nx]=D.st[nx]||{n:0,p:0};try{lastMark({kind:'drop',lv:nx})}catch(e){}dHud()}
     else{B.lv=nx;try{lastMark({kind:'bubble',lv:nx})}catch(e){}bHud()}
-    toast(g==='d'?'dToast':'bToast','🎯 90% 이상 맞혔어요! 난이도가 <b>'+LVTX[nx]+'</b>으로 올라가요!',2200);
+    toast(g==='d'?'dToast':'bToast','🎯 80% 이상 맞혔어요! 난이도가 <b>'+LVTX[nx]+'</b>으로 올라가요!',2200);
   }else{
     AD.boost=Math.min(AD.boost,cur<5?2:4);
-    toast(g==='d'?'dToast':'bToast','🎯 10개 중 9개 이상! 점점 더 어려워져요 🔥 (속도 +'+AD.boost*10+'%)',2000);
+    toast(g==='d'?'dToast':'bToast','🎯 10개 중 8개 이상! 더 어려운 낱말이 나와요 🔥 (난이도 +'+AD.boost*20+'%)',2000);
   }
   try{sfx.line()}catch(e){}
 }
-const adSpd=()=>1+.1*AD.boost;
+const adSpd=()=>1;   // 속도는 올리지 않아요 (난이도는 낱말 수준으로만 올라가요)
 const HARD=1.3;   // 🔥 전체 난이도 +30% (속도·문제 수준·보기 헷갈림)
 const LV3=[1,3,5],LVS={1:'하',2:'하',3:'중',4:'중',5:'상'};
 const LV=[
@@ -1332,7 +1332,7 @@ function tierOf(L){
   let t;
   if(L<=1)t=1;
   else{const r=Math.random();t=r<.6?L:(r<.85?L-1:Math.max(2,L-1))}
-  return Math.random()<Math.min(.6,HARD-1+.1*AD.boost)?Math.min(5,t+1):t;    // 30%는 한 단계 더 어려운 낱말
+  return Math.random()<Math.min(.6,HARD-1+.2*AD.boost)?Math.min(5,t+1):t;    // 30%는 한 단계 더 어려운 낱말
 }
 const RQ_GAP_D=[6,9,13,18,24],RQ_GAP_B=[4,7,11,16,22];   // 🕒 틀린 낱말은 시간차를 두고 점점 간격을 늘려 다시 나와요 (한 판에 최대 5번)
 function dRequeue(w){
@@ -4809,7 +4809,7 @@ const GNO=['아니야!','어라?','앗!','다시!','아깝다!','땡!'],GOK=['�
  LVUP=['새로운 칭호 획득!','한 단계 더 강해졌어요!','레벨 업! 두뇌 파워 상승!','이 속도면 만렙도 문제없어요!','성장하는 {n}, 멋져요!','공부도 레벨 업!'];
 function setCheer(r,n){return nmf(bag('set',r>=n?SETP:r>=n*.8?SET8:r>=n*.6?SET6:SET0))}
 /* ===== 이어하기 · 업데이트 안내 ===== */
-const APP_VER='2026-12-08p';
+const APP_VER='2026-12-09c';
 const CHANGES=['⏩ 이어하기 — 처음 접속하면 어제 하던 걸 물어봐요','🎉 격려 말이 훨씬 다양해졌어요','🔁 틀린 횟수 알림 · 2번 이상 틀린 문제 2배','🛡️ 레벨·용돈은 업데이트해도 그대로예요'];
 const LAST_PREV=store.get('wb_last',null);
 let LAST=Object.assign({d:'',kind:'',cnt:0,ok:0},LAST_PREV||{});
@@ -4858,7 +4858,7 @@ function showChanges(){
   if(!old&&!LAST_PREV)return;               // 처음 설치한 사람에게는 안내하지 않아요
   gmToast('🆕 <b>업데이트됐어요! (기록은 그대로)</b><small>'+CHANGES.join('<br>')+'</small>',6500);
 }
-setTimeout(()=>{try{showResume()}catch(e){}},700);
+setTimeout(()=>{try{showChanges()}catch(e){}},700);   // 시작 팝업(이어하기)은 없앴어요
 
 /* ===== 🧒 지훈이 이모티콘 캐릭터 (직접 그린 만화 캐릭터 · 사진은 앱에 넣지 않아요) ===== */
 const JH_HAIR={bowl:'바가지머리',short:'짧은 머리',spiky:'뾰족 머리',curly:'곱슬 머리'};
