@@ -1160,9 +1160,9 @@ function sciBias(pool){
 }
 let recent=[];
 function pickWord(){
-  const nk=Object.keys(notes).filter(k=>!held(k));
+  const nk=Object.keys(notes).filter(k=>!held(k)&&!recent.includes(k));
   let w=null;
-  if(nk.length&&Math.random()<0.3){
+  if(nk.length&&Math.random()<Math.min(.3,.05*nk.length)){
     const k=wrand(nk,x=>x);
     w=WORDS.find(x=>x[0]===k)||null;
   }
@@ -1354,8 +1354,9 @@ function pickDropWord(){
   const on=D.words.map(b=>b.o[0]);
   D.sp=(D.sp||0)+1;
   if(D.pend&&D.pend.length){const di=D.pend.findIndex(p=>p.at<=D.sp&&!on.includes(p.w[0]));if(di>=0)return D.pend.splice(di,1)[0].w}
-  const nk=Object.keys(notes).filter(k=>{const w=WORDS.find(x=>x[0]===k);return w&&w[2]<=D.level&&!on.includes(k)&&!held(k)});
-  if(nk.length&&Math.random()<.55){const k=wrand(nk,x=>x);return WORDS.find(x=>x[0]===k)}
+  const nk=Object.keys(notes).filter(k=>{const w=WORDS.find(x=>x[0]===k);return w&&w[2]<=D.level&&!on.includes(k)&&!held(k)&&!dRecent.includes(k)&&!(D.used&&D.used.has(k))});
+  if(nk.length&&Math.random()<Math.min(.3,.05*nk.length)){   // 오답노트 단어는 이번 판·최근에 안 나온 것만, 적은 비율로 (같은 문제 반복 방지)
+    const k=wrand(nk,x=>x);dMark(k);return WORDS.find(x=>x[0]===k)}
   for(let i=0;i<50;i++){
     const t=tierOf(D.level);
     const pool=dFresh(sciBias(WORDS.filter(w=>w[2]===t&&!on.includes(w[0])&&!dRecent.includes(w[0])&&!mastered(w[0]))));
@@ -3697,21 +3698,22 @@ function sqBuild(){
   let all=sqPool(SQ.sub);const L=SQ.lv;{const f=all.filter(a=>!mastered(a[0]));if(f.length>=SQN*2)all=f}
   const cfg=sqCfg(SQ.sub,L),band=cfg[0],M=cfg[1];
   let pool=all.filter(a=>band.includes(a[3]));
+  if(pool.length<60){const lo=Math.min(...band)-1;pool=pool.concat(all.filter(a=>a[3]===lo))}   // 범위가 좁은 단계는 바로 아래 수준 낱말도 섞어서 같은 문제 반복을 줄여요
   if(pool.length<SQN)pool=pool.concat(shuffle(all.filter(a=>!band.includes(a[3])).sort((x,y)=>Math.abs(x[3]-L)-Math.abs(y[3]-L))).slice(0,SQN-pool.length));
   const main=wshuf(pool.filter(a=>a[3]===M),a=>a[0]),rest=wshuf(pool.filter(a=>a[3]!==M),a=>a[0]);
   const nm=L===5?9:7;
   const HS=SQ.sub==='한국사',OPN=HS?5:4;
   let exI=[];
   if(HS){
-    const bank=shuffle((()=>{const a=SQE.filter(x=>x[0]===L),f=a.filter(x=>!mastered('한능검 '+x[0]+'-'+x[1]));return f.length>=3?f:a})()),A=Math.min(bank.length,L<=2?5:7,Math.ceil(SQN*.7));
-    const bk=x=>'한능검 '+x[0]+'-'+x[1];bank.sort((x,y)=>(SQW[bk(y)]||0)*wcW(bk(y))-(SQW[bk(x)]||0)*wcW(bk(x))+(seenGet(bk(x))/wcW(bk(x))-seenGet(bk(y))/wcW(bk(y)))*2.2+(Math.random()-.5)*3-((SQR.includes(bk(y))?2:0)-(SQR.includes(bk(x))?2:0)));
+    const bank=shuffle((()=>{const a=SQE.filter(x=>x[0]===L),f=a.filter(x=>!mastered('한능검 '+x[0]+'-'+x[1]));return f.length>=3?f:a})()),A=Math.min(bank.length,L<=2?4:5,Math.ceil(SQN*.5));
+    const bk=x=>'한능검 '+x[0]+'-'+x[1];bank.sort((x,y)=>(SQW[bk(y)]||0)*wcW(bk(y))-(SQW[bk(x)]||0)*wcW(bk(x))+(seenGet(bk(x))/wcW(bk(x))-seenGet(bk(y))/wcW(bk(y)))*2.2+(Math.random()-.5)*3-((SQR.includes(bk(y))||(SQREC['한국사']||[]).includes(bk(y))?9:0)-(SQR.includes(bk(x))||(SQREC['한국사']||[]).includes(bk(x))?9:0)));
     exI=bank.slice(0,A).map(x=>{const k='한능검 '+x[0]+'-'+x[1];return {t:k,d:x[2],lv:L,sub:'한국사',again:!!SQW[k],ex:true,a:x[3],opts:shuffle([x[3]].concat(x[4]))}});
   }
   const NQ=SQN-exI.length;
   const bandMax=Math.max(...band);
   const RND=!!SQ.rndBuild,rec0=new Set(SQREC[SQ.sub]||[]);
-  const arr=all.filter(a=>(SQW[a[0]]||wcGet(a[0])>=2)&&a[3]<=bandMax&&(!RND||!rec0.has(a[0])||wcGet(a[0])>=3&&Math.random()<.35)),wp=[];
-  while(wp.length<Math.min(Math.ceil(NQ*(RND?.34:.6)),NQ)&&arr.length){
+  const arr=all.filter(a=>(SQW[a[0]]||wcGet(a[0])>=2)&&a[3]<=bandMax&&(!rec0.has(a[0])||wcGet(a[0])>=3&&Math.random()<.35)),wp=[];
+  while(wp.length<Math.min(Math.ceil(NQ*(RND?.34:.4)),NQ)&&arr.length){
     const WT=a=>((SQW[a[0]]||0)+(wcGet(a[0])>=2?4:0))*wcW(a[0]);const tot=arr.reduce((sum,a)=>sum+WT(a),0);let r=Math.random()*tot,i=0;
     for(;i<arr.length;i++){r-=WT(arr[i]);if(r<0)break}
     wp.push(arr.splice(Math.min(i,arr.length-1),1)[0]);
@@ -4809,7 +4811,7 @@ const GNO=['아니야!','어라?','앗!','다시!','아깝다!','땡!'],GOK=['�
  LVUP=['새로운 칭호 획득!','한 단계 더 강해졌어요!','레벨 업! 두뇌 파워 상승!','이 속도면 만렙도 문제없어요!','성장하는 {n}, 멋져요!','공부도 레벨 업!'];
 function setCheer(r,n){return nmf(bag('set',r>=n?SETP:r>=n*.8?SET8:r>=n*.6?SET6:SET0))}
 /* ===== 이어하기 · 업데이트 안내 ===== */
-const APP_VER='2026-12-09c';
+const APP_VER='2026-12-09g';
 const CHANGES=['⏩ 이어하기 — 처음 접속하면 어제 하던 걸 물어봐요','🎉 격려 말이 훨씬 다양해졌어요','🔁 틀린 횟수 알림 · 2번 이상 틀린 문제 2배','🛡️ 레벨·용돈은 업데이트해도 그대로예요'];
 const LAST_PREV=store.get('wb_last',null);
 let LAST=Object.assign({d:'',kind:'',cnt:0,ok:0},LAST_PREV||{});
@@ -6042,7 +6044,7 @@ F.prism=L=>{const A=[40,100],B=[120,100],C=[80,40],dx=60,dy=18;const A2=[A[0]+dx
   return isvg(poly([A2,B2,C2],'#fde68a',INK,2.5)+poly([B,B2,C2,C],'#fcd34d',INK,2.5)+poly([A,B,C],'#fef3c7',INK,2.5)+seg(A,A2,INK,2,'4 3')+t(236,50,Q(L,'각기둥'),RD,16,1)+t(236,70,'밑면 2개 평행·합동',GY,10)+t(236,86,'옆면 직사각형',GY,10),132)};
 F.pyr=L=>{const A=[40,104],B=[130,104],C=[170,84],D=[80,84],T=[105,22];return isvg(poly([A,B,C,D],'#fef3c7',INK,2.5)+seg(T,A,INK,2.5)+seg(T,B,INK,2.5)+seg(T,C,INK,2.5)+seg(T,D,INK,2,'4 3')+dot(T[0],T[1],RD,5)+t(236,50,Q(L,'각뿔'),RD,16,1)+t(236,70,'옆면은 삼각형',GY,11)+t(236,86,'꼭대기 한 점',GY,11),132)};
 F.frus=L=>isvg(poly([[40,104],[150,104],[184,84],[74,84]],'#fef3c7',INK,2.5)+poly([[80,56],[130,56],[148,44],[98,44]],'#fde68a',INK,2.5)+seg([40,104],[80,56],INK,2.5)+seg([150,104],[130,56],INK,2.5)+seg([184,84],[148,44],INK,2.5)+seg([74,84],[98,44],INK,2,'4 3')+t(236,50,Q(L,'각뿔대'),RD,16,1)+t(236,70,'뿔 윗부분을',GY,11)+t(236,84,'잘라 낸 것',GY,11),132);
-F.reg=L=>isvg([[pol(36,44,24,3,90),'4면'],[[[78,24],[104,24],[104,50],[78,50]],'6면'],[pol(152,38,24,4,90),'8면'],[pol(206,38,24,5,90),'12면'],[pol(262,38,24,6,90),'20면']].map((p,i)=>poly(p[0],['#fecaca','#bfdbfe','#bbf7d0','#fde68a','#e9d5ff'][i],INK,2.5)+t(36+i*56,92,p[1],INK,13,1)).join('')+t(150,120,Q(L,'모두 같은 정다각형 면 → 5가지뿐'),RD,12,1),130);
+F.reg=L=>isvg([[pol(36,44,24,3,90),'4면'],[[[78,24],[104,24],[104,50],[78,50]],'6면'],[pol(152,38,24,3,90),'8면'],[pol(206,38,24,5,90),'12면'],[pol(262,38,24,3,90),'20면']].map((p,i)=>poly(p[0],['#fecaca','#bfdbfe','#bbf7d0','#fde68a','#e9d5ff'][i],INK,2.5)+t(36+i*56,80,'정'+p[1],INK,13,1)+t(36+i*56,96,['정삼각형','정사각형','정삼각형','정오각형','정삼각형'][i],'#475569',10.5,1)+t(36+i*56,109,'면 모양',GY,9,1)).join('')+t(150,128,Q(L,'면이 모두 같은 정다각형 → 5가지뿐'),RD,12,1),136);
 F.rot=L=>isvg(iR(40,36,36,62,'#fecaca',RD,0,3)+iL(40,24,40,112,INK,2,'5 3')+iP('M100,66 a40,12 0 0 1 60,0',null,BL,3)+t(130,40,'휙~ 한 바퀴',BL,12,1)+iA(150,60,164,68,BL,2)+CYL(220,40,40,10,56,'#fecaca')+t(220,118,Q(L,'돌려서 만든 입체'),RD,13,1),132);
 F.axis=L=>isvg(CYL(130,34,46,12,64,'#fecaca')+iL(130,14,130,112,INK,3,'6 4')+t(224,54,Q(L,'회전축'),RD,17,1)+t(224,74,'돌릴 때 기준 직선',GY,10),130);
 F.cyl=L=>isvg(CYL(100,36,46,12,60,'#bfdbfe')+t(224,56,Q(L,'원기둥'),RD,18,1)+t(224,76,'캔 모양',GY,12)+t(224,94,'(직사각형 회전)',GY,10),130);
