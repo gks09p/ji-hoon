@@ -1376,6 +1376,20 @@ function spawnWave(){            // 🎈 한 묶음(가로 한 줄)이 나란히
   const k0=wKey(first[0]),sub0=k0.split('|')[0];
   const ok=w=>!used.has(w[0])&&!on.has(w[0])&&!mastered(w[0]);
   const pool=dFresh(WORDS.filter(ok));
+  /* 🎭 헷갈리는 낱말끼리: 같은 분야 · 비슷한 글자(앞·끝 글자, 겹치는 글자) · 비슷한 뜻풀이 낱말을 우선으로 묶어요 */
+  try{
+    const bg=s=>{const t=s.replace(/\s/g,''),o=new Set();for(let i=0;i<t.length;i++){o.add(t[i]);if(i)o.add(t[i-1]+t[i])}return o};
+    const tk=s=>new Set(String(s).replace(/[^가-힣A-Za-z0-9 ]/g,' ').split(/\s+/).filter(x=>x.length>=2).map(x=>x.slice(0,2)));
+    const B0=bg(first[0]),T0=tk(first[1]),k0w=first[0].replace(/\s/g,'');
+    const sim=w=>{let sc=0;const kk=wKey(w[0]);if(kk===k0)sc+=4;else if(kk.split('|')[0]===sub0)sc+=1.5;
+      const t=w[0].replace(/\s/g,'');if(t[0]===k0w[0])sc+=2;if(t[t.length-1]===k0w[k0w.length-1])sc+=2;if(Math.abs(t.length-k0w.length)<=1)sc+=1.5;
+      let c=0;bg(w[0]).forEach(x=>{if(B0.has(x))c+=x.length>1?2:1});sc+=c;
+      let d=0;tk(w[1]).forEach(x=>{if(T0.has(x))d++});sc+=d*1.5;
+      if(Math.abs(w[2]-first[2])<=1)sc+=1;if(dRecent.includes(w[0]))sc-=2;return sc};
+    const cands=WORDS.filter(w=>ok(w)&&w[1]!==first[1]&&wKey(w[0]).split('|')[0]===sub0);
+    const rank=cands.map(w=>({w,s:sim(w)+Math.random()*2.5})).sort((a,b)=>b.s-a.s);
+    for(const o of rank){if(ws.length>=n)break;if(used.has(o.w[0]))continue;ws.push(o.w);used.add(o.w[0]);dMark(o.w[0])}
+  }catch(e){console.error('simpick',e)}
   const tiers=[w=>wKey(w[0])===k0&&!dRecent.includes(w[0]),w=>wKey(w[0])===k0,w=>wKey(w[0]).split('|')[0]===sub0&&!dRecent.includes(w[0]),w=>wKey(w[0]).split('|')[0]===sub0,w=>true];
   for(const f of tiers){
     if(ws.length>=n)break;
@@ -6767,14 +6781,15 @@ const _wa=wonAdd;wonAdd=function(retry,ok,lv){let g='';try{g=adGame()}catch(e){}
 window.wonBonus=function(n,msg){try{n=Math.round(n*1.5);WON.total=Math.max(0,(WON.total||0)+n);WON.days=WON.days||{};const k=wonToday();WON.days[k]=Math.max(0,(WON.days[k]||0)+n);store.set('wb_won',WON);
   let f=document.getElementById('wonFly');if(!f){f=document.createElement('div');f.id='wonFly';document.body.appendChild(f)}
   f.textContent='🎁 '+(msg||'보너스')+' +'+n+'원';f.classList.remove('neg','on');void f.offsetWidth;f.classList.add('on');try{refreshWon()}catch(e){}}catch(e){}};
-const _gc=gmCombo;gmCombo=function(ok,lv){return _gc(ok,3)};   // 하 단계도 콤보 보너스를 받아요
+const _gc=gmCombo;gmCombo=function(ok,lv){const r=_gc(ok,3);let g='';try{g=adGame()}catch(e){}return g==='d'?0:r};   // 하 단계도 콤보 보너스를 받아요 (단어 드롭은 콤보 보너스 없음)
+const _cbn=comboBonus;comboBonus=function(n){let g='';try{g=adGame()}catch(e){}if(g==='d')return;return _cbn.apply(this,arguments)};
 }catch(e){console.error('rules',e);window.__RULESERR=String(e)}})();
 /* ===== 메인 범례 ===== */
 (function(){try{
 const sb=document.querySelector('#home .scorebar');if(!sb)return;
 const d=document.createElement('div');d.id='wonLegend';
 d.innerHTML='<div class="lgr"><b>💰 정답 용돈</b><span class="lgx">🧱 단어 드롭 <span class="lg1">하 <i>2원</i></span> <span class="lg2">중 <i>3원</i></span> <span class="lg3">상 <i>4원</i></span></span><span class="lgx">📝 쪽지시험 · 🫧 버블 팡 · 🧩 문장 조립 <span class="lg1">하 <i>5원</i></span> <span class="lg2">중 <i>8원</i></span> <span class="lg3">상 <i>11원</i></span></span><span class="lgx">🔤 영어(문장 조립·글자 블록)는 정답 용돈 <i>2배</i></span><span class="lgx">💡 힌트를 보면 <i>-2원</i> (영어 <i>-1원</i>)</span></div>'
- +'<div class="lgr"><b class="lgc">🔥 콤보</b><span>3콤보마다 <i>+2원</i> (최대 +5)</span><span>5·10·15콤보 <i>특별 보너스</i></span><b class="lgc">🎁</b><span>문장 조립 12문장을 정답 보기 없이 모두 풀면 <i>+30원</i></span><b class="lgc">🔗</b><span>선 잇기 처음부터 맞힌 짝마다 <i>3원</i> · 모두 맞으면 <i>+8원</i></span><b class="lgc">📅</b><span>하루 첫 정답 <i>+15원</i> · 연속 출석 하루마다 <i>+2원 더</i> (최대 +11)</span><b class="lgc">🔁</b><span>복습 주기: 맞히면 <i>5일 뒤</i> → 또 맞히면 <i>7일 뒤</i> → 3번 연속 맞히면 <i>졸업(제거)</i> · 틀리면 <i>바로 다음 쪽지시험</i>에 다시</span></div>';
+ +'<div class="lgr"><b class="lgc">🔥 콤보</b><span>3콤보마다 <i>+2원</i> (최대 +5)</span><span>5·10·15콤보 <i>특별 보너스</i></span><span>(단어 드롭은 콤보 보너스 없음)</span><b class="lgc">🎁</b><span>문장 조립 12문장을 정답 보기 없이 모두 풀면 <i>+30원</i></span><b class="lgc">🔗</b><span>선 잇기 처음부터 맞힌 짝마다 <i>3원</i> · 모두 맞으면 <i>+8원</i></span><b class="lgc">📅</b><span>하루 첫 정답 <i>+15원</i> · 연속 출석 하루마다 <i>+2원 더</i> (최대 +11)</span><b class="lgc">🔁</b><span>복습 주기: 맞히면 <i>5일 뒤</i> → 또 맞히면 <i>7일 뒤</i> → 3번 연속 맞히면 <i>졸업(제거)</i> · 틀리면 <i>바로 다음 쪽지시험</i>에 다시</span></div>';
 sb.parentNode.insertBefore(d,sb);
 const st=document.createElement('style');
 st.textContent='#wonLegend{display:flex;flex-direction:column;gap:4px;align-items:center;width:100%;background:rgba(0,0,0,.55);border:3px solid #111;border-radius:12px;padding:5px 10px;font-size:14px;color:#fff;box-shadow:0 3px 0 #111}#wonLegend .lgr{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;align-items:center}#wonLegend span{white-space:nowrap}#wonLegend i{font-style:normal;color:#fde047}#wonLegend .lg1 i{color:#86efac}#wonLegend .lg3 i{color:#fca5a5}#wonLegend b{color:#fde047}@media (max-height:700px){#wonLegend{font-size:12px;padding:3px 8px}}';
